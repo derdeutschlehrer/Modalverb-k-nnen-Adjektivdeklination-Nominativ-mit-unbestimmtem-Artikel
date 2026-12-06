@@ -116,7 +116,7 @@ const firebaseReadyPromise = auth.signInAnonymously().then(async cred => {
   firebaseUser = cred.user;
   firebaseReady = true;
   if (unsubscribeStudents) unsubscribeStudents();
-  unsubscribeStudents = firestore.collection("students").onSnapshot(snapshot => {
+  unsubscribeStudents = firestore.collection("students").onSnapshot(snapshot => {     const fresh = {};     snapshot.forEach(doc => {         fresh[doc.id] = doc.data();     });      db.students = fresh;      if (currentStudent && db.students[currentStudent]) {         document.getElementById("hello").textContent =             "Welcome, " + db.students[currentStudent].name + "!";     }      // Update scoreboard without rebuilding the active exercise     if (!document.getElementById("studentApp").classList.contains("hidden")) {         renderStudentBoard();     }      if (!document.getElementById("teacherApp").classList.contains("hidden")) {         renderTeacher();     }  }, err => showCloudError(err));("students").onSnapshot(snapshot => {
     const fresh = {};
     snapshot.forEach(doc => { fresh[doc.id] = doc.data(); });
     db.students = fresh;
