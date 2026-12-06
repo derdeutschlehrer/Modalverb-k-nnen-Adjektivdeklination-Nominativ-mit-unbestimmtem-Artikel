@@ -1,0 +1,1 @@
+# Modalverb-k-nnen-Adjektivdeklination-Nominativ-mit-unbestimmtem-Artikel
