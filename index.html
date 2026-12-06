@@ -164,9 +164,9 @@ koennen:[
  {q:"Make a negative sentence: Er kann Auto fahren.",a:["Er kann nicht Auto fahren"],hint:"Place nicht before the phrase being negated."},
  {q:"Make a question: du / Deutsch / sprechen",a:["Kannst du Deutsch sprechen"],hint:"Start with the conjugated modal verb."},
  {q:"Make a question: ihr / heute / kommen",a:["Könnt ihr heute kommen"],hint:"Modal verb first; infinitive at the end."},
- {q:"Meaning: Ich kann Klavier spielen.",a:["ability"],hint:"It tells what the person is able to do."},
- {q:"Meaning: Wir können morgen ins Kino gehen.",a:["possibility"],hint:"It describes something that is possible."},
- {q:"Meaning: Kann ich hier sitzen?",a:["permission"],hint:"This asks whether something is allowed."}
+ {q:"What does können express? Ich kann Klavier spielen.",a:["ability","fähigkeit"],hint:"The person knows how to play the piano. Choose: ability, possibility, or permission."},
+ {q:"What does können express? Wir können morgen ins Kino gehen.",a:["possibility","möglichkeit"],hint:"This describes something that may happen. Choose: ability, possibility, or permission."},
+ {q:"What does können express? Kann ich hier sitzen?",a:["permission","erlaubnis"],hint:"The speaker is asking whether it is allowed. Choose: ability, possibility, or permission."}
 ],
 adjective:[
  {q:'ein schön___ <span class="gender">(m)</span> Mann',a:["er"],hint:"Masculine nominative: -er."},
@@ -341,7 +341,8 @@ function renderLesson(){
  }
  if(idx>=15){html+='<div class="formula greenbox"><b>Section completed!</b><br>You have unlocked the next section if this one is finished.</div>';if(currentSection==="koennen")html+='<button class="green" onclick="chooseSection(\'adjective\')">Start adjective exercises →</button>';else html+='<p>You have completed all 30 questions. Great work!</p>';document.getElementById("lesson").innerHTML=html;return}
  let q=arr[idx],prior=p.attempts[idx],tries=prior?prior.tries:0;
- html+=`<div class="question">${q.q}</div><input id="studentAnswer" placeholder="${currentSection==="adjective"?"Type only er, e or es":"Write your answer"}" ${prior&&prior.solved?"disabled":""} autocomplete="off"><div class="row" style="margin-top:10px"><button id="submitAnswer" onclick="submitAnswer()">Check answer</button><span class="muted">Attempts on this question: ${tries}</span></div><div id="answerFeedback" class="feedback"></div><p class="muted">You must answer correctly to unlock the next question. Only the first attempt affects your score.</p>`;
+ if(currentSection==="koennen" && idx>=12){html+=`<div class="formula"><b>Instructions for questions 13–15:</b><br>Read each sentence and identify the meaning of <b>können</b>. Type ONE English word: <b>ability</b>, <b>possibility</b>, or <b>permission</b>.<br><span class="muted">Ability = can do something; Possibility = something may happen; Permission = something is allowed.</span></div>`;}
+ html+=`<div class="question">${q.q}</div><input id="studentAnswer" placeholder="${currentSection==="adjective"?"Type only er, e or es":(currentSection==="koennen"&&idx>=12?"Type ability / possibility / permission":"Write your answer")}" ${prior&&prior.solved?"disabled":""} autocomplete="off"><div class="row" style="margin-top:10px"><button id="submitAnswer" onclick="submitAnswer()">Check answer</button><span class="muted">Attempts on this question: ${tries}</span></div><div id="answerFeedback" class="feedback"></div><p class="muted">You must answer correctly to unlock the next question. Only the first attempt affects your score.</p>`;
  document.getElementById("lesson").innerHTML=html;
  if(prior&&prior.solved){document.getElementById("studentAnswer").value=q.a[0];document.getElementById("answerFeedback").innerHTML='<span class="good">Already completed. Your first-attempt result is locked.</span><button class="green" style="margin-left:10px" onclick="nextQuestion()">Next question →</button>'}
  document.getElementById("studentAnswer")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitAnswer()});
