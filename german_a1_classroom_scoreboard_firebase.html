@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>German A1 Grammar Classroom</title>
+<style>
+:root{--navy:#173b67;--blue:#2f6fbd;--sky:#eaf3ff;--green:#21845b;--mint:#e9f7ef;--red:#b33b3b;--ink:#233044;--muted:#66758a;--line:#dce5ef;--bg:#f4f7fb;--gold:#b7791f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--ink);line-height:1.5}
+header{background:linear-gradient(120deg,#173b67,#347fc7);color:#fff;padding:25px 16px;text-align:center}
+header h1{margin:0 0 5px;font-size:clamp(24px,4vw,34px)}header p{margin:0;color:#e5f1ff}
+.wrap{max-width:1050px;margin:22px auto;padding:0 15px 45px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:15px 0;box-shadow:0 5px 18px #1b3b5b0b}
+.hidden{display:none!important}.muted{color:var(--muted);font-size:14px}
+h2,h3{color:var(--navy);margin:0 0 10px}
+input,select{font:inherit;padding:11px 12px;border:1px solid #cbd6e3;border-radius:9px;width:100%;max-width:420px}
+button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:10px 15px;font-weight:700;background:var(--blue);color:white}
+button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#e9eef5;color:var(--navy)}.green{background:var(--green)}.danger{background:#a83232}.gold{background:#9a6818}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tab{background:#e2eaf4;color:var(--navy)}.tab.active{background:var(--navy);color:white}
+.progress{height:10px;background:#e8eef5;border-radius:99px;overflow:hidden;margin:8px 0 15px}.bar{height:100%;background:var(--green);width:0;transition:width .2s}
+.formula{background:var(--sky);border-left:5px solid var(--blue);padding:12px 15px;border-radius:8px;margin:10px 0}
+.formula.greenbox{background:var(--mint);border-color:var(--green)}
+table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid var(--line);padding:9px;text-align:left}th{background:#edf3fa;color:var(--navy)}
+.question{font-size:20px;font-weight:700;margin:18px 0 12px}.gender{color:#9a5b12;font-weight:700}
+.feedback{margin-top:10px;min-height:24px;font-weight:700}.good{color:var(--green)}.bad{color:var(--red)}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.stat{background:#f1f6fb;border-radius:11px;padding:13px}.stat b{display:block;font-size:23px;color:var(--navy)}
+.listrow{padding:11px 8px;border-bottom:1px solid var(--line)}.listrow:last-child{border:0}
+.tag{display:inline-block;background:#edf3fa;color:var(--navy);padding:3px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.notice{background:#fff5e7;border:1px solid #f0dfc3;padding:12px;border-radius:10px;font-size:14px}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
+@media(max-width:600px){.card{padding:15px}.question{font-size:18px}}
+</style>
+</head>
+<body>
+<header><h1>German A1 Grammar Classroom</h1><p>können · Adjektivdeklination · First-attempt scoreboard</p></header>
+<div class="wrap">
+
+<section id="login" class="card">
+ <h2>Welcome to the classroom</h2>
+ <p>Enter your first name or classroom nickname. No email or password is needed.</p>
+ <input id="studentName" maxlength="35" placeholder="Enter your name or nickname" autocomplete="off">
+ <div class="row" style="margin-top:12px"><button onclick="studentLogin()">Enter classroom</button><button class="secondary" onclick="showTeacherLogin()">Teacher dashboard</button></div>
+ <p class="muted">Your progress is linked to this browser. Use the same browser and device to continue.</p>
+ <div id="loginError" class="feedback bad"></div>
+</section>
+
+<section id="teacherLogin" class="card hidden">
+ <div class="between"><h2>Teacher access</h2><button class="secondary" onclick="backToLogin()">Back</button></div>
+ <p>Enter your teacher PIN.</p>
+ <input id="teacherPin" type="password" inputmode="numeric" maxlength="8" placeholder="Teacher PIN">
+ <div class="row" style="margin-top:12px"><button class="gold" onclick="teacherLogin()">Unlock dashboard</button></div>
+ <div id="teacherError" class="feedback bad"></div>
+</section>
+
+<section id="studentApp" class="hidden">
+ <div class="card">
+  <div class="between"><div><span class="tag">STUDENT</span><h2 id="hello">Welcome</h2></div><button class="secondary" onclick="logout()">Exit</button></div>
+  <div class="statgrid">
+   <div class="stat"><span class="muted">First-attempt marks</span><b id="myMarks">0 / 30</b></div>
+   <div class="stat"><span class="muted">Correct first attempts</span><b id="myCorrect">0</b></div>
+   <div class="stat"><span class="muted">Completed questions</span><b id="myDone">0 / 30</b></div>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Your exercises</h2>
+  <p class="muted">Complete each question correctly to unlock the next one. You may retry, but only your first attempt counts toward your marks.</p>
+  <div class="tabs">
+   <button class="tab active" id="tab-k" onclick="chooseSection('koennen')">1. können (15)</button>
+   <button class="tab" id="tab-a" onclick="chooseSection('adjective')">2. Adjective endings (15)</button>
+  </div>
+  <div id="lesson"></div>
+ </div>
+ <div class="card">
+  <h2>Class scoreboard</h2><p class="muted">Sorted by first-attempt marks.</p>
+  <div id="studentScoreboard"></div>
+ </div>
+</section>
+
+<section id="teacherApp" class="hidden">
+ <div class="card">
+  <div class="between"><div><span class="tag">TEACHER</span><h2>Teacher dashboard</h2></div><button class="secondary" onclick="logout()">Exit</button></div>
+  <div class="notice"><strong>Firebase cloud scoreboard:</strong> student scores are synced to Firestore. This teacher page is currently read-only. Score editing and resets need a separately secured teacher account; the demo PIN is not secure authentication.</div>
+  <div class="statgrid" style="margin-top:14px">
+   <div class="stat"><span class="muted">Students</span><b id="totalStudents">0</b></div>
+   <div class="stat"><span class="muted">Questions available</span><b>30</b></div>
+   <div class="stat"><span class="muted">Class total marks</span><b id="classMarks">0</b></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="between"><h2>Student scores</h2><div class="row"><button class="secondary" onclick="exportCSV()">Export CSV</button></div></div>
+  <div id="teacherStudents"></div>
+ </div>
+
+</section>
+<footer>German A1 Grammar Classroom · Firebase cloud sync</footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCZUa2lUts-cJ5CkpU_BYsgCKI17kEhlUc",
+  authDomain: "german-a1-classroom.firebaseapp.com",
+  projectId: "german-a1-classroom",
+  storageBucket: "german-a1-classroom.firebasestorage.app",
+  messagingSenderId: "184410576673",
+  appId: "1:184410576673:web:e2841610d4523252b65060"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const firestore = firebase.firestore();
+let firebaseUser = null, firebaseReady = false, unsubscribeStudents = null;
+const firebaseReadyPromise = auth.signInAnonymously().then(async cred => {
+  firebaseUser = cred.user;
+  firebaseReady = true;
+  if (unsubscribeStudents) unsubscribeStudents();
+  unsubscribeStudents = firestore.collection("students").onSnapshot(snapshot => {
+    const fresh = {};
+    snapshot.forEach(doc => { fresh[doc.id] = doc.data(); });
+    db.students = fresh;
+    if (currentStudent && db.students[currentStudent]) {
+      document.getElementById("hello").textContent = "Welcome, " + db.students[currentStudent].name + "!";
+      if (!document.getElementById("studentApp").classList.contains("hidden")) renderStudent();
+    }
+    if (!document.getElementById("teacherApp").classList.contains("hidden")) renderTeacher();
+  }, err => showCloudError(err));
+}).catch(err => showCloudError(err));
+function showCloudError(err) {
+  console.error("Firebase error:", err);
+  const msg = err && err.code === "auth/operation-not-allowed"
+    ? "Please enable Anonymous sign-in in Firebase Authentication."
+    : "Could not connect to Firebase. Check Authentication, Firestore, and your internet connection.";
+  const el = document.getElementById("loginError"); if (el) el.textContent = msg;
+}
+const TEACHER_PIN = "9849"; // Demo only. Move teacher authorization to Firebase Security Rules before deployment.
+const questions = {
+koennen:[
+ {q:"Ich ___ gut Deutsch sprechen. (ich)",a:["kann"],hint:"Use the form for ich."},
+ {q:"Du ___ sehr schnell laufen. (du)",a:["kannst"],hint:"Use the form for du."},
+ {q:"Meine Schwester ___ gut kochen. (sie)",a:["kann"],hint:"sie = she."},
+ {q:"Wir ___ heute Fußball spielen. (wir)",a:["können"],hint:"Use the form for wir."},
+ {q:"Ihr ___ sehr gut singen. (ihr)",a:["könnt"],hint:"Use the form for ihr."},
+ {q:"Die Kinder ___ schon schwimmen. (sie – plural)",a:["können"],hint:"Plural sie takes können."},
+ {q:"Put the words in order: ich / kann / Gitarre / spielen",a:["Ich kann Gitarre spielen"],hint:"Subject + modal verb + ... + infinitive at the end."},
+ {q:"Put the words in order: heute / wir / können / lernen",a:["Wir können heute lernen"],hint:"Start with the subject; infinitive at the end."},
+ {q:"Make a negative sentence: Ich kann schwimmen.",a:["Ich kann nicht schwimmen"],hint:"Use nicht to negate the ability."},
+ {q:"Make a negative sentence: Er kann Auto fahren.",a:["Er kann nicht Auto fahren"],hint:"Place nicht before the phrase being negated."},
+ {q:"Make a question: du / Deutsch / sprechen",a:["Kannst du Deutsch sprechen"],hint:"Start with the conjugated modal verb."},
+ {q:"Make a question: ihr / heute / kommen",a:["Könnt ihr heute kommen"],hint:"Modal verb first; infinitive at the end."},
+ {q:"Meaning: Ich kann Klavier spielen.",a:["ability"],hint:"It tells what the person is able to do."},
+ {q:"Meaning: Wir können morgen ins Kino gehen.",a:["possibility"],hint:"It describes something that is possible."},
+ {q:"Meaning: Kann ich hier sitzen?",a:["permission"],hint:"This asks whether something is allowed."}
+],
+adjective:[
+ {q:'ein schön___ <span class="gender">(m)</span> Mann',a:["er"],hint:"Masculine nominative: -er."},
+ {q:'eine klein___ <span class="gender">(f)</span> Tasche',a:["e"],hint:"Feminine nominative: -e."},
+ {q:'ein alt___ <span class="gender">(n)</span> Haus',a:["es"],hint:"Neuter nominative: -es."},
+ {q:'ein nett___ <span class="gender">(m)</span> Lehrer',a:["er"],hint:"Masculine nominative: -er."},
+ {q:'eine freundlich___ <span class="gender">(f)</span> Frau',a:["e"],hint:"Feminine nominative: -e."},
+ {q:'ein neu___ <span class="gender">(n)</span> Auto',a:["es"],hint:"Neuter nominative: -es."},
+ {q:'ein jung___ <span class="gender">(m)</span> Schüler',a:["er"],hint:"Masculine nominative: -er."},
+ {q:'eine interessant___ <span class="gender">(f)</span> Geschichte',a:["e"],hint:"Feminine nominative: -e."},
+ {q:'ein teuer___ <span class="gender">(n)</span> Handy',a:["es"],hint:"Neuter nominative: -es."},
+ {q:'ein groß___ <span class="gender">(m)</span> Garten',a:["er"],hint:"Masculine nominative: -er."},
+ {q:'eine schön___ <span class="gender">(f)</span> Blume',a:["e"],hint:"Feminine nominative: -e."},
+ {q:'ein lecker___ <span class="gender">(n)</span> Essen',a:["es"],hint:"Neuter nominative: -es."},
+ {q:'ein fleißig___ <span class="gender">(m)</span> Student',a:["er"],hint:"Masculine nominative: -er."},
+ {q:'eine modern___ <span class="gender">(f)</span> Küche',a:["e"],hint:"Feminine nominative: -e."},
+ {q:'ein sauber___ <span class="gender">(n)</span> Zimmer',a:["es"],hint:"Neuter nominative: -es."}
+]};
+const meanings = {
+koennen: [
+ ["I can speak German well.","म राम्रोसँग जर्मन भाषा बोल्न सक्छु।"],
+ ["You can run very fast.","तिमी धेरै छिटो दौडिन सक्छौ।"],
+ ["My sister can cook well.","मेरी दिदी/बहिनी राम्रोसँग खाना पकाउन सक्छिन्।"],
+ ["We can play football today.","हामी आज फुटबल खेल्न सक्छौँ।"],
+ ["You (plural) can sing very well.","तिमीहरू धेरै राम्रोसँग गाउन सक्छौ।"],
+ ["The children can already swim.","बालबालिकाहरू पौडिन सक्छन्।"],
+ ["I can play the guitar.","म गितार बजाउन सक्छु।"],
+ ["We can study today.","हामी आज पढ्न सक्छौँ।"],
+ ["I cannot swim.","म पौडिन सक्दिनँ।"],
+ ["He cannot drive a car.","ऊ गाडी चलाउन सक्दैन।"],
+ ["Can you speak German?","के तिमी जर्मन बोल्न सक्छौ?"],
+ ["Can you (plural) come today?","के तिमीहरू आज आउन सक्छौ?"],
+ ["Ability: being able to do something.","क्षमता: कुनै काम गर्न सक्नु।"],
+ ["Possibility: something that is possible.","सम्भावना: कुनै कुरा सम्भव हुनु।"],
+ ["Permission: asking whether something is allowed.","अनुमति: कुनै काम गर्न पाइन्छ कि पाइँदैन भनेर सोध्नु।"]
+],
+adjective: [
+ ["a handsome / beautiful man","एक सुन्दर पुरुष"],
+ ["a small bag","एउटा सानो झोला"],
+ ["an old house","एउटा पुरानो घर"],
+ ["a nice teacher","एक असल शिक्षक"],
+ ["a friendly woman","एक मिलनसार महिला"],
+ ["a new car","एउटा नयाँ कार"],
+ ["a young student (male)","एक युवा विद्यार्थी"],
+ ["an interesting story","एउटा रोचक कथा"],
+ ["an expensive mobile phone","एउटा महँगो मोबाइल फोन"],
+ ["a big garden","एउटा ठूलो बगैँचा"],
+ ["a beautiful flower","एउटा सुन्दर फूल"],
+ ["delicious food","स्वादिष्ट खाना"],
+ ["a hardworking student (male)","एक मेहनती विद्यार्थी"],
+ ["a modern kitchen","एउटा आधुनिक भान्सा"],
+ ["a clean room","एउटा सफा कोठा"]
+]
+};
+
+let db={students:{}}, currentStudent=null, currentSection="koennen";
+function saveDB(){
+ if(!firebaseUser || !currentStudent || !db.students[currentStudent]) return Promise.resolve();
+ return firestore.collection("students").doc(currentStudent).set({...db.students[currentStudent], ownerUid: firebaseUser.uid});
+}
+function cleanName(s){return s.trim().replace(/\s+/g," ").slice(0,35)}
+function keyName(s){return cleanName(s).toLocaleLowerCase()}
+function hideAll(){["login","teacherLogin","studentApp","teacherApp"].forEach(id=>document.getElementById(id).classList.add("hidden"))}
+async function studentLogin(){
+ let name=cleanName(document.getElementById("studentName").value);
+ if(!name){document.getElementById("loginError").textContent="Please enter your name or nickname.";return}
+ const btn=document.querySelector('#login button'); btn.disabled=true; btn.textContent="Connecting…";
+ try {
+  await firebaseReadyPromise;
+  if(!firebaseUser) throw new Error("Firebase sign-in is not ready.");
+  currentStudent=firebaseUser.uid+"_"+encodeURIComponent(keyName(name)).replace(/%/g,"_");
+  const ref=firestore.collection("students").doc(currentStudent), snap=await ref.get();
+  if(snap.exists) db.students[currentStudent]=snap.data(); else { db.students[currentStudent]={name,ownerUid:firebaseUser.uid,koennen:{index:0,attempts:[],done:false},adjective:{index:0,attempts:[],done:false}}; await saveDB(); }
+  hideAll(); document.getElementById("studentApp").classList.remove("hidden");
+  document.getElementById("hello").textContent="Welcome, "+db.students[currentStudent].name+"!"; renderStudent();
+ } catch(err){showCloudError(err)} finally {btn.disabled=false;btn.textContent="Enter classroom"}
+}
+function showTeacherLogin(){hideAll();document.getElementById("teacherLogin").classList.remove("hidden")}
+function backToLogin(){hideAll();document.getElementById("login").classList.remove("hidden")}
+async function teacherLogin(){if(document.getElementById("teacherPin").value!==TEACHER_PIN){document.getElementById("teacherError").textContent="Incorrect PIN.";return}try{await firebaseReadyPromise;if(!firebaseUser)throw new Error("Firebase is not ready.");hideAll();document.getElementById("teacherApp").classList.remove("hidden");renderTeacher()}catch(err){showCloudError(err)}}
+function logout(){currentStudent=null;hideAll();document.getElementById("login").classList.remove("hidden");document.getElementById("studentName").value="";document.getElementById("teacherPin").value=""}
+function chooseSection(s){
+ if(s==="adjective" && (!currentStudent || !db.students[currentStudent].koennen.done)){
+  alert("Complete all 15 können questions correctly before opening the adjective exercises.");
+  currentSection="koennen";
+  document.getElementById("tab-k").classList.add("active");
+  document.getElementById("tab-a").classList.remove("active");
+  renderLesson();
+  return;
+ }
+ currentSection=s;
+ document.getElementById("tab-k").classList.toggle("active",s==="koennen");
+ document.getElementById("tab-a").classList.toggle("active",s==="adjective");
+ renderLesson();
+}
+function normalize(s){return s.trim().toLocaleLowerCase("de").replace(/\s+/g," ").replace(/[.!?]+$/,"").replace(/[.!?]/g,"")}
+function getProgress(){return db.students[currentStudent][currentSection]}
+function renderStudent(){if(!currentStudent||!db.students[currentStudent])return;let st=db.students[currentStudent];let all=[...st.koennen.attempts,...st.adjective.attempts];let marks=all.filter(x=>x.firstCorrect).length;let done=st.koennen.attempts.length+st.adjective.attempts.length;document.getElementById("myMarks").textContent=marks+" / 30";document.getElementById("myCorrect").textContent=marks;document.getElementById("myDone").textContent=done+" / 30";renderLesson();renderStudentBoard()}
+function renderLesson(){
+ let p=getProgress(),arr=questions[currentSection],idx=p.index;
+ let title=currentSection==="koennen"?"Modalverb: können":"Adjektivdeklination – Nominativ";
+ let formula=currentSection==="koennen"?`
+ <div class="formula">
+  <h3>Modalverb: können</h3>
+  <b>1. Bedeutung (Meaning)</b><br>
+  <b>können</b> = can / be able to
+  <ul>
+   <li><b>Ability:</b> something you are able to do</li>
+   <li><b>Possibility:</b> something that is possible</li>
+   <li><b>Permission:</b> in some contexts</li>
+  </ul>
+  <b>2. Konjugation (Conjugation)</b>
+  <table>
+   <tr><th>Singular</th><th>Plural</th></tr>
+   <tr><td>ich <b>kann</b></td><td>wir <b>können</b></td></tr>
+   <tr><td>du <b>kannst</b></td><td>ihr <b>könnt</b></td></tr>
+   <tr><td>er / sie / es <b>kann</b></td><td>sie / Sie <b>können</b></td></tr>
+  </table>
+  <br><b>3. Satzstruktur (Sentence Structure)</b><br>
+  <b>SUBJEKT + MODALVERB + ... + INFINITIV</b><br>
+  The second verb goes to the end in the infinitive form.<br>
+  <b>Position:</b> Subject → Modalverb → ... → Infinitiv<br>
+  <b>Example:</b> Ich <b>kann</b> Deutsch <b>sprechen</b>. = I can speak German.
+ </div>
+ <div class="formula">
+  <b>4. Negation (Negation)</b><br>
+  <b>SUBJEKT + können + nicht + ... + INFINITIV</b><br>
+  <b>Example:</b> Ich kann <b>nicht</b> <b>schwimmen</b>. = I cannot swim.
+ </div>
+ <div class="formula">
+  <b>5. Frage (Question)</b><br>
+  <b>MODALVERB + SUBJEKT + ... + INFINITIV?</b><br>
+  <b>Example:</b> Kannst du Deutsch sprechen? = Can you speak German?
+ </div>`:'<div class="formula greenbox"><b>Unbestimmter Artikel im Nominativ:</b><br>Masculine (m): ein schön<b>er</b> Mann<br>Feminine (f): eine schön<b>e</b> Frau<br>Neuter (n): ein schön<b>es</b> Kind<br><b>Remember:</b> m = -er · f = -e · n = -es</div>';
+ let html=`<h3>${title}</h3>${formula}<div class="between"><b>Question ${Math.min(idx+1,15)} of 15</b><span class="muted">${p.done?"Completed":"In progress"}</span></div><div class="progress"><div class="bar" style="width:${idx/15*100}%"></div></div>`;
+ if(idx>0 && p.attempts[idx-1] && p.attempts[idx-1].solved){
+  let m=meanings[currentSection][idx-1];
+  let germanLine = currentSection==="koennen" ? [
+   "Ich kann gut Deutsch sprechen.",
+   "Du kannst sehr schnell laufen.",
+   "Meine Schwester kann gut kochen.",
+   "Wir können heute Fußball spielen.",
+   "Ihr könnt sehr gut singen.",
+   "Die Kinder können schon schwimmen.",
+   "Ich kann Gitarre spielen.",
+   "Wir können heute lernen.",
+   "Ich kann nicht schwimmen.",
+   "Er kann nicht Auto fahren.",
+   "Kannst du Deutsch sprechen?",
+   "Könnt ihr heute kommen?",
+   "Fähigkeit (ability)",
+   "Möglichkeit (possibility)",
+   "Erlaubnis (permission)"
+  ][idx-1] : [
+   "ein schöner Mann",
+   "eine kleine Tasche",
+   "ein altes Haus",
+   "ein netter Lehrer",
+   "eine freundliche Frau",
+   "ein neues Auto",
+   "ein junger Schüler",
+   "eine interessante Geschichte",
+   "ein teures Handy",
+   "ein großer Garten",
+   "eine schöne Blume",
+   "ein leckeres Essen",
+   "ein fleißiger Student",
+   "eine moderne Küche",
+   "ein sauberes Zimmer"
+  ][idx-1];
+  html+=`<div class="formula greenbox"><b>Correct! Well done.</b><br><b>Correct German:</b> ${germanLine}<br><b>English meaning:</b> ${m[0]}<br><b>Nepali meaning (नेपाली अर्थ):</b> ${m[1]}</div>`;
+ }
+ if(idx>=15){html+='<div class="formula greenbox"><b>Section completed!</b><br>You have unlocked the next section if this one is finished.</div>';if(currentSection==="koennen")html+='<button class="green" onclick="chooseSection(\'adjective\')">Start adjective exercises →</button>';else html+='<p>You have completed all 30 questions. Great work!</p>';document.getElementById("lesson").innerHTML=html;return}
+ let q=arr[idx],prior=p.attempts[idx],tries=prior?prior.tries:0;
+ html+=`<div class="question">${q.q}</div><input id="studentAnswer" placeholder="${currentSection==="adjective"?"Type only er, e or es":"Write your answer"}" ${prior&&prior.solved?"disabled":""} autocomplete="off"><div class="row" style="margin-top:10px"><button id="submitAnswer" onclick="submitAnswer()">Check answer</button><span class="muted">Attempts on this question: ${tries}</span></div><div id="answerFeedback" class="feedback"></div><p class="muted">You must answer correctly to unlock the next question. Only the first attempt affects your score.</p>`;
+ document.getElementById("lesson").innerHTML=html;
+ if(prior&&prior.solved){document.getElementById("studentAnswer").value=q.a[0];document.getElementById("answerFeedback").innerHTML='<span class="good">Already completed. Your first-attempt result is locked.</span><button class="green" style="margin-left:10px" onclick="nextQuestion()">Next question →</button>'}
+ document.getElementById("studentAnswer")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitAnswer()});
+}
+function submitAnswer(){
+ let p=getProgress(),idx=p.index,q=questions[currentSection][idx],val=document.getElementById("studentAnswer").value;
+ if(!val.trim()){document.getElementById("answerFeedback").innerHTML='<span class="bad">Please enter an answer.</span>';return}
+ let item=p.attempts[idx];if(!item){item={tries:0,firstCorrect:false,solved:false};p.attempts[idx]=item}
+ if(item.solved)return;
+ item.tries++;
+ let ok=q.a.some(a=>normalize(a)===normalize(val));
+ if(item.tries===1)item.firstCorrect=ok;
+ if(ok){item.solved=true;p.index++;if(p.index>=15)p.done=true;saveDB().catch(showCloudError);document.getElementById("answerFeedback").innerHTML='<span class="good">Correct! '+(item.tries===1?'You earned 1 mark.':'Correct on retry. No additional mark is awarded.')+'</span>';renderStudent();renderLesson();if(p.index===15&&currentSection==="koennen"){document.getElementById("lesson").insertAdjacentHTML("beforeend",'<button class="green" onclick="chooseSection(\'adjective\')">Unlock adjective exercises →</button>')}}else{saveDB().catch(showCloudError);document.getElementById("answerFeedback").innerHTML='<span class="bad">Not correct yet.</span> '+q.hint+'<br><span class="muted">Try again. First-attempt mark: 0 / 1.</span>';renderStudent();let inp=document.getElementById("studentAnswer");if(inp)inp.focus()}
+}
+function nextQuestion(){renderStudent()}
+function totalFor(st){let attempts=[...st.koennen.attempts,...st.adjective.attempts];return {marks:attempts.filter(x=>x.firstCorrect).length,done:attempts.filter(x=>x.solved).length,tries:attempts.reduce((n,x)=>n+(x.tries||0),0)}}
+function boardRows(){return Object.entries(db.students).map(([k,s])=>({k,s,...totalFor(s)})).sort((a,b)=>b.marks-a.marks||b.done-a.done||a.s.name.localeCompare(b.s.name))}
+function renderStudentBoard(){let rows=boardRows();document.getElementById("studentScoreboard").innerHTML=rows.length?rows.map((r,i)=>`<div class="listrow between"><span><b>${i+1}. ${escapeHTML(r.s.name)}</b><br><span class="muted">${r.done}/30 completed</span></span><b>${r.marks}/30</b></div>`).join(""):"No students yet."}
+function renderTeacher(){
+ let rows=boardRows();document.getElementById("totalStudents").textContent=rows.length;document.getElementById("classMarks").textContent=rows.reduce((n,r)=>n+r.marks,0);
+ document.getElementById("teacherStudents").innerHTML=rows.length?rows.map((r,i)=>`<div class="listrow between"><span><b>${i+1}. ${escapeHTML(r.s.name)}</b><br><span class="muted">${r.done}/30 completed · ${r.tries} total attempts</span></span><b>${r.marks}/30</b></div>`).join(""):"No student records yet.";
+
+}
+function exportCSV(){let rows=[["Name","First-attempt marks /30","Completed /30","Total attempts"]];boardRows().forEach(r=>rows.push([r.s.name,r.marks,r.done,r.tries]));let csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");let blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="german-class-scores.csv";a.click();URL.revokeObjectURL(url)}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+</script>
+</body></html>
