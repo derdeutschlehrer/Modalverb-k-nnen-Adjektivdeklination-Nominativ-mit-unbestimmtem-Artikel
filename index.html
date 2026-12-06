@@ -41,15 +41,17 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
  <p>Enter your first name or classroom nickname. No email or password is needed.</p>
  <input id="studentName" maxlength="35" placeholder="Enter your name or nickname" autocomplete="off">
  <div class="row" style="margin-top:12px"><button onclick="studentLogin()">Enter classroom</button><button class="secondary" onclick="showTeacherLogin()">Teacher dashboard</button></div>
- <p class="muted">Your progress is linked to this browser. Use the same browser and device to continue.</p>
+ <p class="muted">Your progress is saved to your existing classroom record. Enter the same name on the same browser and device to continue where you left off. Do not create a new profile.</p>
  <div id="loginError" class="feedback bad"></div>
 </section>
 
 <section id="teacherLogin" class="card hidden">
  <div class="between"><h2>Teacher access</h2><button class="secondary" onclick="backToLogin()">Back</button></div>
- <p>Enter your teacher PIN.</p>
- <input id="teacherPin" type="password" inputmode="numeric" maxlength="8" placeholder="Teacher PIN">
- <div class="row" style="margin-top:12px"><button class="gold" onclick="teacherLogin()">Unlock dashboard</button></div>
+ <p>Sign in with your secure teacher account.</p>
+ <input id="teacherEmail" type="email" placeholder="Teacher email" autocomplete="username">
+ <input id="teacherPassword" type="password" placeholder="Teacher password" autocomplete="current-password" style="margin-top:9px">
+ <div class="row" style="margin-top:12px"><button class="gold" onclick="teacherLogin()">Sign in</button></div>
+ <p class="muted">The teacher account must first be created in Firebase Authentication and authorized in Firestore Security Rules.</p>
  <div id="teacherError" class="feedback bad"></div>
 </section>
 
@@ -80,7 +82,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
 <section id="teacherApp" class="hidden">
  <div class="card">
   <div class="between"><div><span class="tag">TEACHER</span><h2>Teacher dashboard</h2></div><button class="secondary" onclick="logout()">Exit</button></div>
-  <div class="notice"><strong>Firebase cloud scoreboard:</strong> student scores are synced to Firestore. This teacher page is currently read-only. Score editing and resets need a separately secured teacher account; the demo PIN is not secure authentication.</div>
+  <div class="notice"><strong>Secure teacher access:</strong> you are signed in with the teacher account. You can reset an individual student's progress or delete that student's record from Firestore.</div>
   <div class="statgrid" style="margin-top:14px">
    <div class="stat"><span class="muted">Students</span><b id="totalStudents">0</b></div>
    <div class="stat"><span class="muted">Questions available</span><b>30</b></div>
@@ -111,7 +113,11 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const firestore = firebase.firestore();
-let firebaseUser = null, firebaseReady = false, unsubscribeStudents = null;
+// Separate Firebase app keeps the teacher session separate from student anonymous sign-in.
+const teacherApp = firebase.initializeApp(firebaseConfig, "teacherAuthApp");
+const teacherAuth = teacherApp.auth();
+const teacherFirestore = teacherApp.firestore();
+let firebaseUser = null, firebaseReady = false, unsubscribeStudents = null, teacherSession = false;
 const firebaseReadyPromise = auth.signInAnonymously().then(async cred => {
   firebaseUser = cred.user;
   firebaseReady = true;
@@ -149,7 +155,6 @@ function showCloudError(err) {
     : "Could not connect to Firebase. Check Authentication, Firestore, and your internet connection.";
   const el = document.getElementById("loginError"); if (el) el.textContent = msg;
 }
-const TEACHER_PIN = "9849"; // Demo only. Move teacher authorization to Firebase Security Rules before deployment.
 const questions = {
 koennen:[
  {q:"Ich ___ gut Deutsch sprechen. (ich)",a:["kann"],hint:"Use the form for ich."},
@@ -164,9 +169,9 @@ koennen:[
  {q:"Make a negative sentence: Er kann Auto fahren.",a:["Er kann nicht Auto fahren"],hint:"Place nicht before the phrase being negated."},
  {q:"Make a question: du / Deutsch / sprechen",a:["Kannst du Deutsch sprechen"],hint:"Start with the conjugated modal verb."},
  {q:"Make a question: ihr / heute / kommen",a:["Könnt ihr heute kommen"],hint:"Modal verb first; infinitive at the end."},
- {q:"What does können express? Ich kann Klavier spielen.",a:["ability","fähigkeit"],hint:"The person knows how to play the piano. Choose: ability, possibility, or permission."},
- {q:"What does können express? Wir können morgen ins Kino gehen.",a:["possibility","möglichkeit"],hint:"This describes something that may happen. Choose: ability, possibility, or permission."},
- {q:"What does können express? Kann ich hier sitzen?",a:["permission","erlaubnis"],hint:"The speaker is asking whether it is allowed. Choose: ability, possibility, or permission."}
+ {q:"Ich ___ Klavier spielen.",a:["kann"],hint:"Use the correct form of können for ich."},
+ {q:"Wir ___ morgen ins Kino gehen.",a:["können"],hint:"Use the correct form of können for wir."},
+ {q:"___ ich hier sitzen?",a:["kann"],hint:"In a question, put the conjugated verb first. Use the form for ich."}
 ],
 adjective:[
  {q:'ein schön___ <span class="gender">(m)</span> Mann',a:["er"],hint:"Masculine nominative: -er."},
@@ -225,7 +230,7 @@ adjective: [
 let db={students:{}}, currentStudent=null, currentSection="koennen";
 function saveDB(){
  if(!firebaseUser || !currentStudent || !db.students[currentStudent]) return Promise.resolve();
- return firestore.collection("students").doc(currentStudent).set({...db.students[currentStudent], ownerUid: firebaseUser.uid});
+ return firestore.collection("students").doc(currentStudent).set({...db.students[currentStudent], ownerUid: firebaseUser.uid}, {merge:true});
 }
 function cleanName(s){return s.trim().replace(/\s+/g," ").slice(0,35)}
 function keyName(s){return cleanName(s).toLocaleLowerCase()}
@@ -239,15 +244,42 @@ async function studentLogin(){
   if(!firebaseUser) throw new Error("Firebase sign-in is not ready.");
   currentStudent=firebaseUser.uid+"_"+encodeURIComponent(keyName(name)).replace(/%/g,"_");
   const ref=firestore.collection("students").doc(currentStudent), snap=await ref.get();
-  if(snap.exists) db.students[currentStudent]=snap.data(); else { db.students[currentStudent]={name,ownerUid:firebaseUser.uid,koennen:{index:0,attempts:[],done:false},adjective:{index:0,attempts:[],done:false}}; await saveDB(); }
+  if(snap.exists) {
+    // Keep the existing Firestore progress. Never reset a returning student's work on login.
+    const saved = snap.data();
+    db.students[currentStudent] = {
+      ...saved,
+      name: saved.name || name,
+      koennen: saved.koennen || {index:0,attempts:[],done:false},
+      adjective: saved.adjective || {index:0,attempts:[],done:false}
+    };
+  } else {
+    db.students[currentStudent]={name,ownerUid:firebaseUser.uid,koennen:{index:0,attempts:[],done:false},adjective:{index:0,attempts:[],done:false}};
+    await saveDB();
+  }
   hideAll(); document.getElementById("studentApp").classList.remove("hidden");
   document.getElementById("hello").textContent="Welcome, "+db.students[currentStudent].name+"!"; renderStudent();
  } catch(err){showCloudError(err)} finally {btn.disabled=false;btn.textContent="Enter classroom"}
 }
 function showTeacherLogin(){hideAll();document.getElementById("teacherLogin").classList.remove("hidden")}
 function backToLogin(){hideAll();document.getElementById("login").classList.remove("hidden")}
-async function teacherLogin(){if(document.getElementById("teacherPin").value!==TEACHER_PIN){document.getElementById("teacherError").textContent="Incorrect PIN.";return}try{await firebaseReadyPromise;if(!firebaseUser)throw new Error("Firebase is not ready.");hideAll();document.getElementById("teacherApp").classList.remove("hidden");renderTeacher()}catch(err){showCloudError(err)}}
-function logout(){currentStudent=null;hideAll();document.getElementById("login").classList.remove("hidden");document.getElementById("studentName").value="";document.getElementById("teacherPin").value=""}
+async function teacherLogin(){
+ const email=document.getElementById("teacherEmail").value.trim();
+ const password=document.getElementById("teacherPassword").value;
+ const error=document.getElementById("teacherError"); error.textContent="";
+ if(!email||!password){error.textContent="Enter your teacher email and password.";return}
+ try{
+  await firebaseReadyPromise;
+  await teacherAuth.signInWithEmailAndPassword(email,password);
+  teacherSession=true; currentStudent=null; hideAll();
+  document.getElementById("teacherApp").classList.remove("hidden"); renderTeacher();
+ }catch(err){console.error(err);error.textContent=err.code==="auth/user-not-found"||err.code==="auth/wrong-password"||err.code==="auth/invalid-credential"?"Teacher email or password is incorrect.":"Teacher sign-in failed. Check Firebase Authentication and try again."}
+}
+async function logout(){
+ if(teacherSession){try{await teacherAuth.signOut()}catch(err){console.error(err)}teacherSession=false}
+ currentStudent=null;hideAll();document.getElementById("login").classList.remove("hidden");
+ document.getElementById("studentName").value="";document.getElementById("teacherEmail").value="";document.getElementById("teacherPassword").value="";
+}
 function chooseSection(s){
  if(s==="adjective" && (!currentStudent || !db.students[currentStudent].koennen.done)){
   alert("Complete all 15 können questions correctly before opening the adjective exercises.");
@@ -341,21 +373,22 @@ function renderLesson(){
  }
  if(idx>=15){html+='<div class="formula greenbox"><b>Section completed!</b><br>You have unlocked the next section if this one is finished.</div>';if(currentSection==="koennen")html+='<button class="green" onclick="chooseSection(\'adjective\')">Start adjective exercises →</button>';else html+='<p>You have completed all 30 questions. Great work!</p>';document.getElementById("lesson").innerHTML=html;return}
  let q=arr[idx],prior=p.attempts[idx],tries=prior?prior.tries:0;
- if(currentSection==="koennen" && idx>=12){html+=`<div class="formula"><b>Instructions for questions 13–15:</b><br>Read each sentence and identify the meaning of <b>können</b>. Type ONE English word: <b>ability</b>, <b>possibility</b>, or <b>permission</b>.<br><span class="muted">Ability = can do something; Possibility = something may happen; Permission = something is allowed.</span></div>`;}
- html+=`<div class="question">${q.q}</div><input id="studentAnswer" placeholder="${currentSection==="adjective"?"Type only er, e or es":(currentSection==="koennen"&&idx>=12?"Type ability / possibility / permission":"Write your answer")}" ${prior&&prior.solved?"disabled":""} autocomplete="off"><div class="row" style="margin-top:10px"><button id="submitAnswer" onclick="submitAnswer()">Check answer</button><span class="muted">Attempts on this question: ${tries}</span></div><div id="answerFeedback" class="feedback"></div><p class="muted">You must answer correctly to unlock the next question. Only the first attempt affects your score.</p>`;
+ if(currentSection==="koennen" && idx>=12){html+=`<div class="formula"><b>Instructions for questions 13–15:</b><br>Fill in each blank with the correct form of <b>können</b>.</div>`;}
+ html+=`<div class="question">${q.q}</div><input id="studentAnswer" placeholder="${currentSection==="adjective"?"Type only er, e or es":(currentSection==="koennen"&&idx>=12?"Type the correct form of können":"Write your answer")}" ${prior&&prior.solved?"disabled":""} autocomplete="off"><div class="row" style="margin-top:10px"><button id="submitAnswer" onclick="submitAnswer()">Check answer</button><span class="muted">Attempts on this question: ${tries}</span></div><div id="answerFeedback" class="feedback"></div><p class="muted">You must answer correctly to unlock the next question. Only the first attempt affects your score.</p>`;
  document.getElementById("lesson").innerHTML=html;
  if(prior&&prior.solved){document.getElementById("studentAnswer").value=q.a[0];document.getElementById("answerFeedback").innerHTML='<span class="good">Already completed. Your first-attempt result is locked.</span><button class="green" style="margin-left:10px" onclick="nextQuestion()">Next question →</button>'}
  document.getElementById("studentAnswer")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitAnswer()});
 }
-function submitAnswer(){
+async function submitAnswer(){
  let p=getProgress(),idx=p.index,q=questions[currentSection][idx],val=document.getElementById("studentAnswer").value;
  if(!val.trim()){document.getElementById("answerFeedback").innerHTML='<span class="bad">Please enter an answer.</span>';return}
  let item=p.attempts[idx];if(!item){item={tries:0,firstCorrect:false,solved:false};p.attempts[idx]=item}
  if(item.solved)return;
  item.tries++;
- let ok=q.a.some(a=>normalize(a)===normalize(val));
+ let ok;
+ ok=q.a.some(a=>normalize(a)===normalize(val));
  if(item.tries===1)item.firstCorrect=ok;
- if(ok){item.solved=true;p.index++;if(p.index>=15)p.done=true;saveDB().catch(showCloudError);document.getElementById("answerFeedback").innerHTML='<span class="good">Correct! '+(item.tries===1?'You earned 1 mark.':'Correct on retry. No additional mark is awarded.')+'</span>';renderStudent();renderLesson();if(p.index===15&&currentSection==="koennen"){document.getElementById("lesson").insertAdjacentHTML("beforeend",'<button class="green" onclick="chooseSection(\'adjective\')">Unlock adjective exercises →</button>')}}else{saveDB().catch(showCloudError);document.getElementById("answerFeedback").innerHTML='<span class="bad">Not correct yet.</span> '+q.hint+'<br><span class="muted">Try again. First-attempt mark: 0 / 1.</span>';renderStudent();let inp=document.getElementById("studentAnswer");if(inp)inp.focus()}
+ if(ok){item.solved=true;p.index++;if(p.index>=15)p.done=true;try{await saveDB()}catch(err){showCloudError(err)}document.getElementById("answerFeedback").innerHTML='<span class="good">Correct! '+(item.tries===1?'You earned 1 mark.':'Correct on retry. No additional mark is awarded.')+'</span>';renderStudent();renderLesson();if(p.index===15&&currentSection==="koennen"){document.getElementById("lesson").insertAdjacentHTML("beforeend",'<button class="green" onclick="chooseSection(\'adjective\')">Unlock adjective exercises →</button>')}}else{try{await saveDB()}catch(err){showCloudError(err)}document.getElementById("answerFeedback").innerHTML='<span class="bad">Not correct yet.</span> '+q.hint+'<br><span class="muted">Try again. First-attempt mark: 0 / 1.</span>';renderStudent();let inp=document.getElementById("studentAnswer");if(inp)inp.focus()}
 }
 function nextQuestion(){renderStudent()}
 function totalFor(st){let attempts=[...st.koennen.attempts,...st.adjective.attempts];return {marks:attempts.filter(x=>x.firstCorrect).length,done:attempts.filter(x=>x.solved).length,tries:attempts.reduce((n,x)=>n+(x.tries||0),0)}}
@@ -363,8 +396,22 @@ function boardRows(){return Object.entries(db.students).map(([k,s])=>({k,s,...to
 function renderStudentBoard(){let rows=boardRows();document.getElementById("studentScoreboard").innerHTML=rows.length?rows.map((r,i)=>`<div class="listrow between"><span><b>${i+1}. ${escapeHTML(r.s.name)}</b><br><span class="muted">${r.done}/30 completed</span></span><b>${r.marks}/30</b></div>`).join(""):"No students yet."}
 function renderTeacher(){
  let rows=boardRows();document.getElementById("totalStudents").textContent=rows.length;document.getElementById("classMarks").textContent=rows.reduce((n,r)=>n+r.marks,0);
- document.getElementById("teacherStudents").innerHTML=rows.length?rows.map((r,i)=>`<div class="listrow between"><span><b>${i+1}. ${escapeHTML(r.s.name)}</b><br><span class="muted">${r.done}/30 completed · ${r.tries} total attempts</span></span><b>${r.marks}/30</b></div>`).join(""):"No student records yet.";
-
+ document.getElementById("teacherStudents").innerHTML=rows.length?rows.map((r,i)=>`<div class="listrow between"><span><b>${i+1}. ${escapeHTML(r.s.name)}</b><br><span class="muted">${r.done}/30 completed · ${r.tries} total attempts</span></span><span class="row"><b>${r.marks}/30</b><button class="secondary" onclick="resetStudent('${encodeURIComponent(r.k)}')">Reset score</button><button class="danger" onclick="deleteStudent('${encodeURIComponent(r.k)}','${escapeHTML(r.s.name).replace(/'/g,"&#39;")}')">Delete</button></span></div>`).join(""):"No student records yet.";
+}
+async function resetStudent(encodedKey){
+ if(!teacherSession||!teacherAuth.currentUser){alert("Please sign in with the teacher account again.");return}
+ const key=decodeURIComponent(encodedKey), student=db.students[key]; if(!student)return;
+ if(!confirm(`Reset all 30 answers and scores for ${student.name}? This cannot be undone.`))return;
+ try{
+  await teacherFirestore.collection("students").doc(key).update({koennen:{index:0,attempts:[],done:false},adjective:{index:0,attempts:[],done:false}});
+ }catch(err){console.error(err);alert("Could not reset this student's record. Check Firestore Security Rules.")}
+}
+async function deleteStudent(encodedKey,studentName){
+ if(!teacherSession||!teacherAuth.currentUser){alert("Please sign in with the teacher account again.");return}
+ const key=decodeURIComponent(encodedKey);
+ if(!confirm(`Permanently delete ${studentName}'s student record and scores? This cannot be undone.`))return;
+ try{await teacherFirestore.collection("students").doc(key).delete()}
+ catch(err){console.error(err);alert("Could not delete this student's record. Check Firestore Security Rules.")}
 }
 function exportCSV(){let rows=[["Name","First-attempt marks /30","Completed /30","Total attempts"]];boardRows().forEach(r=>rows.push([r.s.name,r.marks,r.done,r.tries]));let csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");let blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="german-class-scores.csv";a.click();URL.revokeObjectURL(url)}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
