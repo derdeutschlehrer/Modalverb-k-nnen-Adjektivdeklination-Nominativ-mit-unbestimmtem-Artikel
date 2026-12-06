@@ -141,15 +141,6 @@ unsubscribeStudents = firestore.collection("students").onSnapshot(snapshot => {
     }
 
 }, err => showCloudError(err));
-    const fresh = {};
-    snapshot.forEach(doc => { fresh[doc.id] = doc.data(); });
-    db.students = fresh;
-    if (currentStudent && db.students[currentStudent]) {
-      document.getElementById("hello").textContent = "Welcome, " + db.students[currentStudent].name + "!";
-      if (!document.getElementById("studentApp").classList.contains("hidden")) renderStudent();
-    }
-    if (!document.getElementById("teacherApp").classList.contains("hidden")) renderTeacher();
-  }, err => showCloudError(err));
 }).catch(err => showCloudError(err));
 function showCloudError(err) {
   console.error("Firebase error:", err);
